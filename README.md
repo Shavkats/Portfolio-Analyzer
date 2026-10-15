@@ -169,28 +169,4 @@ Swagger is not configured in this project. Add an OpenAPI implementation if inte
 - Some configuration, including the fallback API URL, is defined in code.
 - Automated tests have not been included.
 
-This project is intended as a portfolio-analysis and software-development demonstration, not as a production trading platform or investment recommendation.
-
-## A few final recommendations
-
-### 1\. Keep the icons
-
-I would use icons for the main headings only, as above. They make the README easier to scan without making it look overly decorative. GitHub supports these standard emoji in Markdown.
-
-### 2\. Consider removing the detailed package-version history
-
-I shortened the SQLite section because the original explanation of the CVE, publication date, patched-version range, and EF Core issue is quite specific. The README is easier to maintain if it describes what dependency to check rather than permanently documenting the history of a particular warning.
-
-If the dependency warning remains an active issue in your project, keep the relevant package versions and advisory details in a dedicated dependency note.
-
-### 3\. Update the verification section after the first successful build
-
-Once you have built and run both projects, replace the verification limitation with the actual results. Ideally, confirm:
-
-- Both projects compile successfully.
-- The database initializes and seeds correctly.
-- The frontend can reach the API.
-- SignalR connects and live prices update the holdings.
-- Transaction validation and analytics work with the supplied dataset.
-
-My overall recommendation: This shorter README retains the information a developer needs to understand, run, troubleshoot, and evaluate the project without making them read every implementation detail before getting started.
+The project is intended as a portfolio-analysis and software-development demonstration.
