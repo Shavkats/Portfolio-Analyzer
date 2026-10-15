@@ -1,0 +1,66 @@
+@page "/holdings"
+@implements IDisposable
+@inject PortfolioStateService PortfolioState
+
+<PageTitle>Holdings - Portfolio Analyzer</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-2">Holdings</MudText>
+<MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-4">
+    Prices update live over SignalR -- watch the Latest Price and Unrealized G/L columns.
+</MudText>
+
+@if (PortfolioState.IsLoading && PortfolioState.Summary is null)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else if (PortfolioState.Summary is not null)
+{
+    <MudTable Items="@PortfolioState.Summary.Positions" Hover="true" Dense="true">
+        <HeaderContent>
+            <MudTh>Ticker</MudTh>
+            <MudTh>Company</MudTh>
+            <MudTh>Sector</MudTh>
+            <MudTh Style="text-align:right">Quantity</MudTh>
+            <MudTh Style="text-align:right">Avg Cost</MudTh>
+            <MudTh Style="text-align:right">Latest Price</MudTh>
+            <MudTh Style="text-align:right">Market Value</MudTh>
+            <MudTh Style="text-align:right">Unrealized G/L</MudTh>
+            <MudTh Style="text-align:right">Realized G/L</MudTh>
+            <MudTh></MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd><MudChip T="string" Size="Size.Small" Color="Color.Primary">@context.Ticker</MudChip></MudTd>
+            <MudTd>@context.CompanyName</MudTd>
+            <MudTd>@context.Sector</MudTd>
+            <MudTd Style="text-align:right">@context.Quantity</MudTd>
+            <MudTd Style="text-align:right">@context.AverageCost.ToString("C")</MudTd>
+            <MudTd Style="text-align:right">@context.LatestPrice.ToString("C")</MudTd>
+            <MudTd Style="text-align:right">@context.MarketValue.ToString("C")</MudTd>
+            <MudTd Style="text-align:right">
+                <MudText Color="@(context.UnrealizedGainLoss >= 0 ? Color.Success : Color.Error)">
+                    @context.UnrealizedGainLoss.ToString("C")
+                </MudText>
+            </MudTd>
+            <MudTd Style="text-align:right">
+                <MudText Color="@(context.RealizedGainLoss >= 0 ? Color.Success : Color.Error)">
+                    @context.RealizedGainLoss.ToString("C")
+                </MudText>
+            </MudTd>
+            <MudTd>
+                <MudButton Size="Size.Small" Href="@($"security/{context.Ticker}")" Variant="Variant.Text">Chart</MudButton>
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+else if (PortfolioState.ErrorMessage is not null)
+{
+    <MudAlert Severity="Severity.Error">@PortfolioState.ErrorMessage</MudAlert>
+}
+
+@code {
+    protected override void OnInitialized() => PortfolioState.StateChanged += OnStateChanged;
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => PortfolioState.StateChanged -= OnStateChanged;
+}

@@ -1,0 +1,119 @@
+@page "/rebalancing"
+@implements IDisposable
+@inject PortfolioStateService PortfolioState
+@inject IAnalyticsApiClient AnalyticsApi
+@inject ISnackbar Snackbar
+
+<PageTitle>Rebalancing - Portfolio Analyzer</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-2">Rebalancing</MudText>
+<MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+    Set a target weight for each holding (they must total 100%) to see how much to buy or sell to get there.
+</MudText>
+
+@if (PortfolioState.Summary is null)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else
+{
+    <MudPaper Class="pa-4 mb-4" Elevation="1">
+        @foreach (var position in PortfolioState.Summary.Positions)
+        {
+            var ticker = position.Ticker;
+            <MudGrid Class="mb-1" AlignItems="AlignItems.Center">
+                <MudItem xs="3"><MudText>@ticker</MudText></MudItem>
+                <MudItem xs="9">
+                    <MudNumericField T="double" Label="Target %" Min="0" Max="100" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                     Value="@_targets.GetValueOrDefault(ticker)"
+                                     ValueChanged="@(v => SetTarget(ticker, v))" />
+                </MudItem>
+            </MudGrid>
+        }
+        <MudText Typo="Typo.caption" Color="@(Math.Abs(TotalWeight - 100) < 0.5 ? Color.Success : Color.Warning)">
+            Total: @TotalWeight.ToString("F1")%
+        </MudText>
+        <div class="mt-3">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CalculateAsync">Calculate</MudButton>
+        </div>
+    </MudPaper>
+
+    @if (_suggestions is not null)
+    {
+        <MudTable Items="@_suggestions" Dense="true" Hover="true">
+            <HeaderContent>
+                <MudTh>Ticker</MudTh>
+                <MudTh Style="text-align:right">Current</MudTh>
+                <MudTh Style="text-align:right">Target</MudTh>
+                <MudTh Style="text-align:right">Action</MudTh>
+                <MudTh Style="text-align:right">Amount</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.Ticker</MudTd>
+                <MudTd Style="text-align:right">@context.CurrentValue.ToString("C") (@context.CurrentWeightPercent.ToString("F1")%)</MudTd>
+                <MudTd Style="text-align:right">@context.TargetValue.ToString("C") (@context.TargetWeightPercent.ToString("F1")%)</MudTd>
+                <MudTd Style="text-align:right">
+                    <MudChip T="string" Size="Size.Small"
+                             Color="@(context.Action == "Buy" ? Color.Success : context.Action == "Sell" ? Color.Error : Color.Default)">
+                        @context.Action
+                    </MudChip>
+                </MudTd>
+                <MudTd Style="text-align:right">@Math.Abs(context.DeltaValue).ToString("C")</MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+}
+
+@code {
+    private readonly Dictionary<string, double> _targets = new();
+    private List<RebalanceSuggestionDto>? _suggestions;
+
+    private double TotalWeight => _targets.Values.Sum();
+
+    protected override void OnInitialized()
+    {
+        PortfolioState.StateChanged += OnStateChanged;
+        InitializeTargets();
+    }
+
+    // Initialize targets when portfolio data becomes available.
+    private void InitializeTargets()
+    {
+        if (_targets.Count > 0 || PortfolioState.Summary is null) return;
+
+        var positions = PortfolioState.Summary.Positions;
+        foreach (var p in positions)
+        {
+            _targets[p.Ticker] = positions.Count > 0 ? Math.Round(100.0 / positions.Count, 1) : 0;
+        }
+    }
+
+    private void OnStateChanged()
+    {
+        InitializeTargets();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void SetTarget(string ticker, double value) => _targets[ticker] = value;
+
+    private async Task CalculateAsync()
+    {
+        if (Math.Abs(TotalWeight - 100) > 0.5)
+        {
+            Snackbar.Add($"Target weights must total 100% (currently {TotalWeight:F1}%).", Severity.Warning);
+            return;
+        }
+
+        try
+        {
+            var targets = _targets.Select(kvp => new RebalanceTargetDto(kvp.Key, kvp.Value)).ToList();
+            _suggestions = await AnalyticsApi.GetRebalanceSuggestionsAsync(targets);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Could not calculate suggestions: {ex.Message}", Severity.Error);
+        }
+    }
+
+    public void Dispose() => PortfolioState.StateChanged -= OnStateChanged;
+}

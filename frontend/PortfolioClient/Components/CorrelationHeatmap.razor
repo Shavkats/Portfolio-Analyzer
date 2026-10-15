@@ -1,0 +1,61 @@
+@* Pure C#/Razor SVG heatmap -- same "no JS needed" approach as CandlestickChart. *@
+
+<div style="width:100%;">
+    @if (Data is null || Data.Tickers.Count == 0)
+    {
+        <MudText Color="Color.Secondary">No correlation data.</MudText>
+    }
+    else
+    {
+        var n = Data.Tickers.Count;
+        var cellSize = Math.Min(70, (Width - LabelWidth) / n);
+        var gridSize = LabelWidth + cellSize * n;
+
+        <svg viewBox="0 0 @gridSize @gridSize" style="width:100%; max-width:@(gridSize)px; height:auto;">
+            @for (int row = 0; row < n; row++)
+            {
+                var r = row;
+                <g>@(SvgHelpers.Text(LabelWidth - 6, LabelWidth + r * cellSize + cellSize / 2.0 + 4, Data.Tickers[r], 11, "#374151", "end"))</g>
+
+                @for (int col = 0; col < n; col++)
+                {
+                    var c = col;
+                    var value = Data.Matrix[r][c];
+                    var x = LabelWidth + c * cellSize;
+                    var y = LabelWidth + r * cellSize;
+
+                    <rect x="@x" y="@y" width="@(cellSize - 2)" height="@(cellSize - 2)" fill="@ColorFor(value)" rx="3">
+                        <title>@Data.Tickers[r] / @Data.Tickers[c]: @value.ToString("F2")</title>
+                    </rect>
+                    <g>@(SvgHelpers.Text(x + cellSize / 2.0, y + cellSize / 2.0 + 4, value.ToString("F2"), 11, Math.Abs(value) > 0.6 ? "#ffffff" : "#1f2937", "middle"))</g>
+                }
+            }
+
+            @for (int col = 0; col < n; col++)
+            {
+                var c = col;
+                var cx = LabelWidth + c * cellSize + cellSize / 2;
+                <g>@(SvgHelpers.Text(cx, LabelWidth - 8, Data.Tickers[c], 11, "#374151", "middle"))</g>
+            }
+        </svg>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public CorrelationMatrixDto? Data { get; set; }
+    [Parameter] public int Width { get; set; } = 420;
+    private const int LabelWidth = 60;
+
+    // Diverging scale: strong negative = red, zero = white, strong positive = blue.
+    private static string ColorFor(double value)
+    {
+        var v = Math.Clamp(value, -1.0, 1.0);
+        if (v >= 0)
+        {
+            var k = (int)(v * 180);
+            return $"rgb({255 - k},{255 - k / 2},255)";
+        }
+        var m = (int)(-v * 180);
+        return $"rgb(255,{255 - m},{255 - m})";
+    }
+}

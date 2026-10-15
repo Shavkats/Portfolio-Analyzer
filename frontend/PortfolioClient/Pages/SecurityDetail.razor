@@ -1,0 +1,42 @@
+@page "/security/{Ticker}"
+@inject ISecurityApiClient SecurityApi
+
+<PageTitle>@Ticker - Portfolio Analyzer</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">@Ticker Price History</MudText>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error">@_error</MudAlert>
+}
+else if (_bars is null)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else
+{
+    <MudPaper Class="pa-4" Elevation="1">
+        <CandlestickChart Bars="@_bars" ShortMaWindow="10" LongMaWindow="30" />
+    </MudPaper>
+}
+
+@code {
+    [Parameter] public string Ticker { get; set; } = string.Empty;
+    private List<PriceBarDto>? _bars;
+    private string? _error;
+
+    // Reload price history when the ticker parameter changes.
+    protected override async Task OnParametersSetAsync()
+    {
+        _bars = null;
+        _error = null;
+        try
+        {
+            _bars = await SecurityApi.GetPriceHistoryAsync(Ticker, days: 180);
+        }
+        catch (Exception ex)
+        {
+            _error = $"Could not load price history: {ex.Message}";
+        }
+    }
+}

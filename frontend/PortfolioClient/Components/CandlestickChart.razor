@@ -1,0 +1,95 @@
+@* Pure C#/Razor SVG candlestick chart  because MudBlazor's MudChart doesn't support candlesticks. *@
+
+<div style="width:100%;">
+    @if (Bars.Count == 0)
+    {
+        <MudText Color="Color.Secondary">No price data.</MudText>
+    }
+    else
+    {
+        <svg viewBox="0 0 @Width @Height" style="width:100%; height:auto;">
+            @foreach (var fraction in GridFractions)
+            {
+                var y = PadTop + fraction * PlotHeight;
+                <line x1="@PadLeft" y1="@y" x2="@(Width - PadRight)" y2="@y" stroke="#eef0f2" stroke-width="1" />
+                <g>@(SvgHelpers.Text(PadLeft - 8, y + 4, (YMax - (decimal)fraction * YRange).ToString("F0"), 10, "#6b7280", "end"))</g>
+            }
+
+            @for (int i = 0; i < Bars.Count; i++)
+            {
+                var bar = Bars[i];
+                var x = ScaleX(i);
+                var yHigh = ScaleY(bar.High);
+                var yLow = ScaleY(bar.Low);
+                var yOpen = ScaleY(bar.Open);
+                var yClose = ScaleY(bar.Close);
+                var color = bar.Close >= bar.Open ? "#059669" : "#dc2626";
+                var bodyTop = Math.Min(yOpen, yClose);
+                var bodyHeight = Math.Max(1.0, Math.Abs(yClose - yOpen));
+
+                <line x1="@x" y1="@yHigh" x2="@x" y2="@yLow" stroke="@color" stroke-width="1.2" />
+                <rect x="@(x - BarWidth / 2)" y="@bodyTop" width="@BarWidth" height="@bodyHeight" fill="@color">
+                    <title>@bar.Date.ToString("MMM d, yyyy"): O @bar.Open  H @bar.High  L @bar.Low  C @bar.Close</title>
+                </rect>
+            }
+
+            @if (ShortMa.Count > 0)
+            {
+                <polyline points="@BuildPolyline(ShortMa)" fill="none" stroke="#f59e0b" stroke-width="1.5" />
+            }
+            @if (LongMa.Count > 0)
+            {
+                <polyline points="@BuildPolyline(LongMa)" fill="none" stroke="#2563eb" stroke-width="1.5" />
+            }
+        </svg>
+        <div style="display:flex; gap:16px; margin-top:8px; font-size:12px; color:#6b7280;">
+            <span><span style="display:inline-block;width:10px;height:10px;background:#f59e0b;border-radius:2px;"></span> MA @ShortMaWindow</span>
+            <span><span style="display:inline-block;width:10px;height:10px;background:#2563eb;border-radius:2px;"></span> MA @LongMaWindow</span>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public List<PriceBarDto> Bars { get; set; } = new();
+    [Parameter] public int ShortMaWindow { get; set; } = 10;
+    [Parameter] public int LongMaWindow { get; set; } = 30;
+    [Parameter] public int Width { get; set; } = 760;
+    [Parameter] public int Height { get; set; } = 320;
+
+    private const int PadLeft = 55, PadRight = 20, PadTop = 15, PadBottom = 15;
+    private int PlotWidth => Width - PadLeft - PadRight;
+    private int PlotHeight => Height - PadTop - PadBottom;
+    private double BarWidth => Bars.Count > 0 ? Math.Max(1.5, (double)PlotWidth / Bars.Count * 0.6) : 2;
+
+    private decimal YMin => Bars.Count == 0 ? 0 : Bars.Min(b => b.Low);
+    private decimal YMax => Bars.Count == 0 ? 1 : Bars.Max(b => b.High);
+    // Guard against a flat series (zero range) producing a divide-by-zero.
+    private decimal YRange => (YMax - YMin) > 0 ? (YMax - YMin) : 1;
+
+    private static readonly double[] GridFractions = { 0.0, 0.25, 0.5, 0.75, 1.0 };
+
+    private List<(int Index, decimal Value)> ShortMa => ComputeMovingAverage(ShortMaWindow);
+    private List<(int Index, decimal Value)> LongMa => ComputeMovingAverage(LongMaWindow);
+
+    private double ScaleX(int index) =>
+        Bars.Count <= 1 ? PadLeft : PadLeft + (index / (double)(Bars.Count - 1)) * PlotWidth;
+
+    // SVG's y axis grows downward, so higher prices map to smaller y values.
+    private double ScaleY(decimal value) =>
+        PadTop + (1 - (double)((value - YMin) / YRange)) * PlotHeight;
+
+    // Simple trailing moving average over closing prices.
+    private List<(int Index, decimal Value)> ComputeMovingAverage(int window)
+    {
+        var result = new List<(int, decimal)>();
+        if (window <= 0 || Bars.Count < window) return result;
+        for (int i = window - 1; i < Bars.Count; i++)
+        {
+            result.Add((i, Bars.Skip(i - window + 1).Take(window).Average(b => b.Close)));
+        }
+        return result;
+    }
+
+    private string BuildPolyline(List<(int Index, decimal Value)> points) =>
+        string.Join(" ", points.Select(p => $"{ScaleX(p.Index):F1},{ScaleY(p.Value):F1}"));
+}

@@ -1,0 +1,76 @@
+@page "/analytics"
+@inject IAnalyticsApiClient AnalyticsApi
+
+<PageTitle>Analytics - Portfolio Analyzer</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">Performance Analytics</MudText>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error">@_error</MudAlert>
+}
+else if (_performance is null)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else
+{
+    <MudGrid Class="mb-4">
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4" Elevation="1">
+                <MudText Typo="Typo.caption" Color="Color.Secondary">CAGR</MudText>
+                <MudText Typo="Typo.h5" Color="@(_performance.CagrPercent >= 0 ? Color.Success : Color.Error)">
+                    @_performance.CagrPercent.ToString("F2")%
+                </MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4" Elevation="1">
+                <MudText Typo="Typo.caption" Color="Color.Secondary">Annualized Volatility</MudText>
+                <MudText Typo="Typo.h5">@_performance.AnnualizedVolatilityPercent.ToString("F2")%</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4" Elevation="1">
+                <MudText Typo="Typo.caption" Color="Color.Secondary">Sharpe Ratio (rf 2%)</MudText>
+                <MudText Typo="Typo.h5">@_performance.SharpeRatio.ToString("F2")</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4" Elevation="1">
+                <MudText Typo="Typo.caption" Color="Color.Secondary">Max Drawdown</MudText>
+                <MudText Typo="Typo.h5" Color="Color.Error">@_performance.MaxDrawdownPercent.ToString("F2")%</MudText>
+                @if (_performance.MaxDrawdownDate is not null)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                        on @_performance.MaxDrawdownDate.Value.ToString("MMM d, yyyy")
+                    </MudText>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    <MudPaper Class="pa-4" Elevation="1">
+        <MudText Typo="Typo.subtitle1" Class="mb-2">Correlation Matrix (daily returns)</MudText>
+        <CorrelationHeatmap Data="@_correlation" />
+    </MudPaper>
+}
+
+@code {
+    private PerformanceMetricsDto? _performance;
+    private CorrelationMatrixDto? _correlation;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _performance = await AnalyticsApi.GetPerformanceAsync();
+            _correlation = await AnalyticsApi.GetCorrelationAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = $"Could not load analytics: {ex.Message}";
+        }
+    }
+}

@@ -1,0 +1,49 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject PriceStreamService PriceStream
+@inject PortfolioStateService PortfolioState
+
+<MudThemeProvider />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="1">
+        <MudText Typo="Typo.h6">Portfolio Analyzer</MudText>
+        <MudSpacer />
+        <MudChip T="string" Color="@(PriceStream.IsConnected ? Color.Success : Color.Error)" Size="Size.Small">
+            @(PriceStream.IsConnected ? "Live" : "Connecting...")
+        </MudChip>
+    </MudAppBar>
+
+    <MudDrawer Open="true" ClipMode="DrawerClipMode.Always" Elevation="1">
+        <MudNavMenu>
+            <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard">Dashboard</MudNavLink>
+            <MudNavLink Href="holdings" Icon="@Icons.Material.Filled.AccountBalanceWallet">Holdings</MudNavLink>
+            <MudNavLink Href="transactions" Icon="@Icons.Material.Filled.Receipt">Transactions</MudNavLink>
+            <MudNavLink Href="analytics" Icon="@Icons.Material.Filled.Insights">Analytics</MudNavLink>
+            <MudNavLink Href="rebalancing" Icon="@Icons.Material.Filled.Balance">Rebalancing</MudNavLink>
+        </MudNavMenu>
+    </MudDrawer>
+
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="pa-4">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    // Initialize shared portfolio data and live prices once in the layout.
+    protected override async Task OnInitializedAsync()
+    {
+        PriceStream.OnConnectionChanged += OnConnectionChanged;
+        await PortfolioState.LoadAsync();
+        await PriceStream.StartAsync();
+    }
+
+    private void OnConnectionChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => PriceStream.OnConnectionChanged -= OnConnectionChanged;
+}

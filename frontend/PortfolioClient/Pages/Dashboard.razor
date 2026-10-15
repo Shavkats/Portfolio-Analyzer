@@ -1,0 +1,140 @@
+@page "/"
+@implements IDisposable
+@inject PortfolioStateService PortfolioState
+@inject IAnalyticsApiClient AnalyticsApi
+
+<PageTitle>Dashboard - Portfolio Analyzer</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">Portfolio Dashboard</MudText>
+
+@if (PortfolioState.IsLoading && PortfolioState.Summary is null)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else if (PortfolioState.Summary is not null)
+{
+    var summary = PortfolioState.Summary;
+    <MudGrid>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4" Elevation="1">
+                <MudText Typo="Typo.caption" Color="Color.Secondary">Total Market Value</MudText>
+                <MudText Typo="Typo.h5">@summary.TotalMarketValue.ToString("C")</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4" Elevation="1">
+                <MudText Typo="Typo.caption" Color="Color.Secondary">Total Cost Basis</MudText>
+                <MudText Typo="Typo.h5">@summary.TotalCostBasis.ToString("C")</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4" Elevation="1">
+                <MudText Typo="Typo.caption" Color="Color.Secondary">Unrealized Gain/Loss</MudText>
+                <MudText Typo="Typo.h5" Color="@(summary.TotalUnrealizedGainLoss >= 0 ? Color.Success : Color.Error)">
+                    @summary.TotalUnrealizedGainLoss.ToString("C")
+                </MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4" Elevation="1">
+                <MudText Typo="Typo.caption" Color="Color.Secondary">Realized Gain/Loss</MudText>
+                <MudText Typo="Typo.h5" Color="@(summary.TotalRealizedGainLoss >= 0 ? Color.Success : Color.Error)">
+                    @summary.TotalRealizedGainLoss.ToString("C")
+                </MudText>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="8">
+            <MudPaper Class="pa-4" Elevation="1">
+                <MudText Typo="Typo.subtitle1" Class="mb-2">Portfolio Value Over Time</MudText>
+                @if (_valueSeries is not null)
+                {
+                    <MudChart ChartType="ChartType.Line" ChartSeries="@_valueSeries" XAxisLabels="@_valueLabels"
+                              Width="100%" Height="320px" />
+                }
+                else if (_chartError is not null)
+                {
+                    <MudAlert Severity="Severity.Warning">@_chartError</MudAlert>
+                }
+                else
+                {
+                    <MudProgressCircular Indeterminate="true" />
+                }
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="4">
+            <MudPaper Class="pa-4" Elevation="1">
+                <MudText Typo="Typo.subtitle1" Class="mb-2">Sector Allocation</MudText>
+                @if (_sectorData is not null && _sectorData.Length > 0)
+                {
+                    <MudChart ChartType="ChartType.Donut" InputData="@_sectorData" InputLabels="@_sectorLabels"
+                              Width="100%" Height="280px" />
+                }
+                else
+                {
+                    <MudProgressCircular Indeterminate="true" />
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+else if (PortfolioState.ErrorMessage is not null)
+{
+    <MudAlert Severity="Severity.Error">@PortfolioState.ErrorMessage</MudAlert>
+}
+
+@code {
+    private List<ChartSeries>? _valueSeries;
+    private string[]? _valueLabels;
+    private double[]? _sectorData;
+    private string[]? _sectorLabels;
+    private string? _chartError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        PortfolioState.StateChanged += OnStateChanged;
+        await LoadChartsAsync();
+    }
+
+    private async Task LoadChartsAsync()
+    {
+        try
+        {
+            var performance = await AnalyticsApi.GetPerformanceAsync();
+            if (performance is not null)
+            {
+                // Sample the history to keep the chart readable.
+                var points = performance.ValueHistory.SkipWhile(p => p.Value == 0).ToList();
+                var step = Math.Max(1, points.Count / 60);
+                var sampled = points.Where((_, i) => i % step == 0).ToList();
+
+                _valueSeries = new List<ChartSeries>
+                {
+                    new() { Name = "Portfolio Value", Data = sampled.Select(p => (double)p.Value).ToArray() }
+                };
+                // Limit date labels to prevent overlap; keep one label per data point.
+                const int MaxXAxisLabels = 8;
+                var labelEvery = Math.Max(1, (int)Math.Ceiling(sampled.Count / (double)MaxXAxisLabels));
+                _valueLabels = sampled
+                    .Select((p, i) => i % labelEvery == 0 ? p.Date.ToString("MMM yyyy") : string.Empty)
+                    .ToArray();
+            }
+
+            var sectors = await AnalyticsApi.GetSectorAllocationAsync();
+            if (sectors.Count > 0)
+            {
+                _sectorData = sectors.Select(s => (double)s.Value).ToArray();
+                _sectorLabels = sectors.Select(s => s.Sector).ToArray();
+            }
+        }
+        catch (Exception ex)
+        {
+            _chartError = $"Could not load charts: {ex.Message}";
+        }
+    }
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => PortfolioState.StateChanged -= OnStateChanged;
+}

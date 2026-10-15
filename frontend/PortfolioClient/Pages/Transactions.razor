@@ -1,0 +1,141 @@
+@page "/transactions"
+@inject ITransactionApiClient TransactionApi
+@inject ISecurityApiClient SecurityApi
+@inject PortfolioStateService PortfolioState
+@inject ISnackbar Snackbar
+
+<PageTitle>Transactions - Portfolio Analyzer</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">Transactions</MudText>
+
+<MudPaper Class="pa-4 mb-4" Elevation="1">
+    <MudText Typo="Typo.subtitle1" Class="mb-2">Log a Transaction</MudText>
+    <MudGrid>
+        <MudItem xs="12" sm="2">
+            <MudSelect T="string" Label="Ticker" @bind-Value="_ticker">
+                @foreach (var security in _securities)
+                {
+                    <MudSelectItem Value="@security.Ticker">@security.Ticker</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="2">
+            <MudSelect T="TransactionType" Label="Type" @bind-Value="_type">
+                <MudSelectItem Value="TransactionType.Buy">Buy</MudSelectItem>
+                <MudSelectItem Value="TransactionType.Sell">Sell</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="2">
+            <MudDatePicker Label="Date" @bind-Date="_date" />
+        </MudItem>
+        <MudItem xs="12" sm="2">
+            <MudNumericField T="int" Label="Quantity" @bind-Value="_quantity" Min="1" />
+        </MudItem>
+        <MudItem xs="12" sm="2">
+            <MudNumericField T="decimal" Label="Price" @bind-Value="_price" Min="0.01m" Format="F2" />
+        </MudItem>
+        <MudItem xs="12" sm="2" Class="d-flex align-center">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SubmitAsync" Disabled="_submitting">
+                Save
+            </MudButton>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error">@_error</MudAlert>
+}
+else if (_transactions is null)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else
+{
+    <MudTable Items="@_transactions" Hover="true" Dense="true">
+        <HeaderContent>
+            <MudTh>Date</MudTh>
+            <MudTh>Ticker</MudTh>
+            <MudTh>Type</MudTh>
+            <MudTh Style="text-align:right">Quantity</MudTh>
+            <MudTh Style="text-align:right">Price</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.Date.ToString("MMM d, yyyy")</MudTd>
+            <MudTd>@context.Ticker</MudTd>
+            <MudTd>
+                <MudChip T="string" Size="Size.Small" Color="@(context.Type == TransactionType.Buy ? Color.Success : Color.Error)">
+                    @context.Type
+                </MudChip>
+            </MudTd>
+            <MudTd Style="text-align:right">@context.Quantity</MudTd>
+            <MudTd Style="text-align:right">@context.Price.ToString("C")</MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@code {
+    private List<SecurityDto> _securities = new();
+    private List<TransactionDto>? _transactions;
+
+    private string _ticker = string.Empty;
+    private TransactionType _type = TransactionType.Buy;
+    private DateTime? _date = DateTime.Today;
+    private int _quantity = 1;
+    private decimal _price;
+    private bool _submitting;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _securities = await SecurityApi.GetSecuritiesAsync();
+            if (_securities.Count > 0) _ticker = _securities[0].Ticker;
+            await LoadTransactionsAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = $"Could not load transactions: {ex.Message}";
+        }
+    }
+
+    private async Task LoadTransactionsAsync() => _transactions = await TransactionApi.GetTransactionsAsync();
+
+    private async Task SubmitAsync()
+    {
+        if (string.IsNullOrEmpty(_ticker) || _date is null || _quantity <= 0 || _price <= 0)
+        {
+            Snackbar.Add("Fill in every field with a valid value.", Severity.Warning);
+            return;
+        }
+
+        _submitting = true;
+        var dto = new CreateTransactionDto(_ticker, DateOnly.FromDateTime(_date.Value), _type, _quantity, _price);
+        bool success;
+        string? error;
+        try
+        {
+            (success, error, _) = await TransactionApi.CreateTransactionAsync(dto);
+        }
+        catch (Exception ex)
+        {
+            success = false;
+            error = $"Could not reach the API: {ex.Message}";
+        }
+        _submitting = false;
+
+        if (success)
+        {
+            Snackbar.Add("Transaction saved.", Severity.Success);
+            await LoadTransactionsAsync();
+            await PortfolioState.RefreshAsync();
+            _quantity = 1;
+            _price = 0;
+        }
+        else
+        {
+            Snackbar.Add(error ?? "Could not save transaction.", Severity.Error);
+        }
+    }
+}

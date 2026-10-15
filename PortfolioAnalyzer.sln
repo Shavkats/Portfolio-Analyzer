@@ -1,0 +1,34 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PortfolioAnalyzer.Shared", "Shared\PortfolioAnalyzer.Shared\PortfolioAnalyzer.Shared.csproj", "{339470FC-729F-43AE-B69F-157F3D311723}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PortfolioApi", "backend\PortfolioApi\PortfolioApi.csproj", "{8BF60960-6F54-4447-B60B-EE2218245BA6}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PortfolioClient", "frontend\PortfolioClient\PortfolioClient.csproj", "{92968048-C2A6-433E-B7D1-2511004535E1}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{339470FC-729F-43AE-B69F-157F3D311723}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{339470FC-729F-43AE-B69F-157F3D311723}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{339470FC-729F-43AE-B69F-157F3D311723}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{339470FC-729F-43AE-B69F-157F3D311723}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8BF60960-6F54-4447-B60B-EE2218245BA6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8BF60960-6F54-4447-B60B-EE2218245BA6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8BF60960-6F54-4447-B60B-EE2218245BA6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8BF60960-6F54-4447-B60B-EE2218245BA6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{92968048-C2A6-433E-B7D1-2511004535E1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{92968048-C2A6-433E-B7D1-2511004535E1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{92968048-C2A6-433E-B7D1-2511004535E1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{92968048-C2A6-433E-B7D1-2511004535E1}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
